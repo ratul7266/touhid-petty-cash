@@ -23,6 +23,22 @@ npm run build && npm start
 ```
 Requires Node 20+ and a running MySQL/MariaDB (e.g. XAMPP).
 
+## Deploy on Vercel (cloud MySQL needed)
+Vercel cannot reach `localhost` MySQL, so the database must be in the cloud (TiDB Cloud Serverless, Aiven, Railway, any MySQL host).
+
+1. Create a MySQL database at your provider and copy its connection string: `mysql://USER:PASSWORD@HOST:PORT/DBNAME`
+2. Create the tables **once** from your computer:
+   ```
+   DATABASE_URL="mysql://USER:PASSWORD@HOST:PORT/DBNAME" DB_SSL=true npm run db:init
+   ```
+   (Windows PowerShell: `$env:DATABASE_URL="..."; $env:DB_SSL="true"; npm run db:init`)
+3. Push the project to GitHub and import it in Vercel (Framework: Next.js; the build command `npm run build` is picked up automatically).
+4. Vercel → Project → Settings → Environment Variables, add:
+   - `DATABASE_URL` = the same connection string
+   - `DB_SSL` = `true`
+   - `DB_SSL_STRICT` = `false` only if the provider uses a self-signed certificate (e.g. Aiven)
+5. Redeploy. If login still fails, the red message on the login page now tells you why (database not reachable, wrong password, missing tables, SSL).
+
 ## Default logins (change after first login: Settings → Password)
 `admin / admin123`, `staff / staff123`
 

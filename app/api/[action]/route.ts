@@ -5,7 +5,22 @@ import { pool } from '@/lib/db';
 import { COOKIE, Role, Sess, createSession, destroySession, loadSession } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+export const maxDuration = 30;
 type Body = Record<string, unknown>;
+
+// Turns low-level database failures into an actionable message (no secrets included).
+function dbHint(e: unknown): string | null {
+  const x = e as { code?: string; message?: string };
+  const c = x?.code ?? '', m = String(x?.message ?? '');
+  if (['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNRESET', 'PROTOCOL_CONNECTION_LOST'].includes(c))
+    return 'Database not reachable. On Vercel, localhost MySQL does not work: use a cloud MySQL and set DATABASE_URL (or DB_HOST, DB_USER, DB_PASS, DB_NAME) in Vercel → Settings → Environment Variables, then redeploy.';
+  if (c === 'ER_ACCESS_DENIED_ERROR') return 'Database login failed: check DB_USER / DB_PASS (or the user and password in DATABASE_URL).';
+  if (c === 'ER_BAD_DB_ERROR') return 'Database name not found: check DB_NAME (or the database name in DATABASE_URL).';
+  if (c === 'ER_NO_SUCH_TABLE') return 'Tables are missing: run "npm run db:init" once against this database.';
+  if (/ssl|tls|secure transport|certificate/i.test(m + c)) return ['true', '1'].includes(process.env.DB_SSL ?? '') ? 'Secure (SSL) connection to the database failed: check the host/port, or set DB_SSL_STRICT=false if the provider uses a self-signed certificate.' : 'Database requires a secure connection: set DB_SSL=true (and check the host).';
+  return null;
+}
 class ApiError extends Error { constructor(msg: string, public code = 400) { super(msg); } }
 
 const str = (b: Body, k: string, max = 255) => String(b[k] ?? '').trim().slice(0, max);
@@ -138,17 +153,18 @@ async function run(action: string, b: Body, s: Sess, setSession: (n: Sess) => vo
 
 async function handle(req: NextRequest, ctx: { params: Promise<{ action: string }> }, method: 'GET' | 'POST') {
   const { action } = await ctx.params;
-  let sess = await loadSession(req.cookies.get(COOKIE)?.value);
+  let sess: Sess | null = null;
   let fresh = false, setCookie: string | null = null;
-  if (!sess) { sess = await createSession(); fresh = true; }
   const respond = (data: Record<string, unknown>, status = 200) => {
     const r = NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
-    const tok = setCookie ?? (fresh ? sess!.token : null);
+    const tok = setCookie ?? (fresh && sess ? sess.token : null);
     if (tok === '') r.cookies.delete(COOKIE);
     else if (tok) r.cookies.set(COOKIE, tok, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 12 });
     return r;
   };
   try {
+    sess = await loadSession(req.cookies.get(COOKIE)?.value);
+    if (!sess) { sess = await createSession(); fresh = true; }
     if (action === 'bootstrap' && method === 'GET') return respond(await state(sess));
     if (method !== 'POST') throw new ApiError('POST required', 405);
     if (req.headers.get('x-csrf') !== sess.csrf) throw new ApiError('Bad CSRF token', 403);
@@ -158,7 +174,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ action: string 
     return respond(out);
   } catch (e) {
     if (e instanceof ApiError) return respond({ ok: false, err: e.message }, e.code);
-    console.error('petty-cash:', e); return respond({ ok: false, err: 'Server error' }, 500);
+    console.error('petty-cash:', e);
+    return respond({ ok: false, err: dbHint(e) ?? 'Server error' }, 500);
   }
 }
 export const GET = (r: NextRequest, c: { params: Promise<{ action: string }> }) => handle(r, c, 'GET');

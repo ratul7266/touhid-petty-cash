@@ -134,7 +134,7 @@ function showV(id:number){const x=data.find(y=>y.id===id);if(!x)return;const i=x
   $('#vm').classList.add('show');document.body.classList.add('pv')}
 function closeV(){$('#vm').classList.remove('show');document.body.classList.remove('pv')}
 function enter(u:string,role:Role){USER=u;ROLE=role;$('#login').classList.remove('show');render()}
-$('#lf').onsubmit=async e=>{e.preventDefault();try{const st=await api('login',{u:$('#lu').value.trim().toLowerCase(),p:$('#lp').value});$('#lerr').textContent='';applyState(st);enter(st.user,st.role)}catch(err){$('#lerr').textContent=t('lerr')}};
+$('#lf').onsubmit=async e=>{e.preventDefault();try{const st=await api('login',{u:$('#lu').value.trim().toLowerCase(),p:$('#lp').value});$('#lerr').textContent='';applyState(st);enter(st.user,st.role)}catch(err){const m=err instanceof Error?err.message:'';$('#lerr').textContent=(m===''||m==='Invalid login')?t('lerr'):m}};
 $('#logout').onclick=async()=>{try{await api('logout')}catch(e){}USER='';ROLE='';data=[];AUD.length=0;US={};$('#lp').value='';$('#login').classList.add('show');go('dash');render();try{const st=await (await fetch('/api/bootstrap',{credentials:'same-origin'})).json();CSRF=st.csrf||''}catch(e){}};
 $('#llang').onclick=()=>{L=L==='bn'?'en':'bn';render()};
 const KEYS=['C','(',')','÷','7','8','9','×','4','5','6','−','1','2','3','+','⌫','0','.','='];
