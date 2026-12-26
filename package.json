@@ -1,0 +1,26 @@
+{
+  "name": "touhid-petty-cash",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm run build:client && next dev",
+    "build:client": "tsc -p client",
+    "build": "npm run build:client && next build",
+    "start": "next start",
+    "db:init": "node scripts/init-db.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "i": "^0.3.7",
+    "mysql2": "^3.27.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2"
+  }
+}
